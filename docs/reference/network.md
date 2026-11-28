@@ -1,15 +1,15 @@
 # Network
 
-Hosts at lancre and what ankhmorpork reaches on them. Addresses and ports as seen on 2026-11-16 (sources: lancre map issue and ankhmorpork `master`).
+Hosts at lancre and what ankhmorpork reaches on them. Addresses and ports as seen on 2026-11-28, the day `home` moved to Home Assistant OS (sources: the host itself and ankhmorpork `master`).
 
 ## Hosts
 
 | Host | Hardware | Runs | LAN | Tailscale | Reached by |
 |---|---|---|---|---|---|
-| `home` | Pi 4, 4 GB, on the UniPi 1.1 | Home Assistant Container 2025.9.4, igor, Mosquitto, cloudflared (Raspbian 10) | 192.168.20.4 | 100.98.38.80 | SSH over Tailscale (`ssh pi@home`) |
+| `home` | Pi 4, 4 GB, on the UniPi 1.1, own power supply | Home Assistant OS 18.5 on a microSD: Core 2025.9.4 and the apps igor, Mosquitto, Terminal & SSH, Tailscale, Cloudflared | 192.168.20.4 (DHCP reservation) | 100.64.173.70, node `home` | host shell `ssh -p 22222 root@home`; SSH app `ssh root@home` or `ssh root@ssh-home.krupa.net.pl` |
 | `hmi` | Pi 3B+ with touchscreen | Chromium kiosk showing Home Assistant, cloudflared | 192.168.20.3 | 100.110.160.44 | Tailscale |
 
-Home Assistant is public at `https://zmc.krupa.net.pl/` through the Cloudflare tunnel; ankhmorpork's blackbox exporter probes it (`cluster="lancre"`).
+Home Assistant is public at `https://zmc.krupa.net.pl/` through the Cloudflare tunnel `home`, run by the Cloudflared app since 2026-11-28 (the same tunnel the old host ran; `ssh-home.krupa.net.pl` goes to the SSH app); ankhmorpork's blackbox exporter probes it (`cluster="lancre"`).
 
 ## Ports scraped from ankhmorpork
 
@@ -19,16 +19,15 @@ Scrape jobs are `scrapeConfig/lancre/<name>`, defined in ankhmorpork [`k8s/apps/
 |---|---|---|
 | `home:9101` | `igor` | igor `/metrics` ([metric list](../../igor/README.md#metrics)) |
 | `home:8123` | `homeassistant` | Home Assistant `/api/prometheus`, bearer token from an ExternalSecret |
-| `home:9100`, `hmi:9100` | `node-exporter` | node exporter, plus the backup-copy textfile metrics on `home` |
-| `home:8099`, `hmi:8099` | `cloudflared` | cloudflared metrics |
-| `home:7979` | `evok` | Evok exporter; Evok is kept as rollback until it is removed ([Retire Evok](https://github.com/thaum-xyz/lancre/issues/14)) |
-| `home:7003` | `circulation` | the old circulation container; relay 4 and an HA automation do its job |
+| `hmi:9100` | `node-exporter` | node exporter |
+| `hmi:8099` | `cloudflared` | cloudflared metrics |
+| `home:36500` | `cloudflared` | the Cloudflared app's metrics; the host port is enabled in the app's Network settings |
 
-Mosquitto listens on `home`'s loopback only (port 1883), without authentication until HAOS runs.
+Mosquitto is the HAOS app (port 1883), with logins; Home Assistant and igor get theirs from the Supervisor.
 
 ## Off-site services
 
 | Service | Address | Used by | How |
 |---|---|---|---|
 | Recorder database | `postgres-lb.lancre.ankhmorpork.thaum.xyz:5432`, database `homeassistant` | Home Assistant recorder, 30 days | CNPG cluster `postgres` in ankhmorpork namespace `lancre`; [how it was moved](../how-to/move-recorder-to-postgres.md) |
-| Backup share | UNAS 192.168.40.10, NFS share `hasszmc`, directory `backups/` | `/usr/local/bin/hass-backup-copy` on `home`, cron 06:30 | NFSv3, mounted for the copy only, newest 30 kept ([Copy HA backups to UNAS nightly](https://github.com/thaum-xyz/lancre/issues/11)) |
+| Backup share | UNAS 192.168.40.10, NFS share `hasszmc`, directory `backups/` (export allows 192.168.20.4 only) | Home Assistant's automatic backup, daily | Supervisor mount `unas_hasszmc` (NFSv3); backups go to the card (3 kept) and the share (30 kept), encrypted, all apps included, no database |

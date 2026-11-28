@@ -32,7 +32,7 @@ Scripts are in [hack/haos/](../../hack/haos/). `<pi>` is the spare's address.
    diskutil unmountDisk diskN && xz -dc haos_rpi4-64-18.5.img.xz | sudo dd of=/dev/rdiskN bs=4m
    ```
 
-4. Mount the boot partition (an EFI-type FAT, so it needs sudo) and apply the boot edits: I2C, PoE HAT fan curve, heartbeat LED, `i2c-dev`, your key for the host shell on :22222.
+4. Mount the boot partition (an EFI-type FAT, so it needs sudo) and apply the boot edits: I2C, the PoE fan curve carried over from Raspbian (`home` is powered by its own supply, not PoE), heartbeat LED, `i2c-dev`, your key for the host shell on :22222.
 
    ```sh
    sudo diskutil mount diskNs1 && hack/haos/prep-boot.sh && sudo diskutil eject diskN
@@ -74,6 +74,7 @@ The `ha` CLI here has no `options` command; options go to the Supervisor API thr
 | Terminal & SSH | `core_ssh` | built in | `authorized_keys`: your key; `network: {"22/tcp": 22}` (unpublished by default); boot auto |
 | igor | `eee51721_igor` | `https://github.com/thaum-xyz/lancre` (`ha store add …`) | defaults (= `home`'s config); boot auto, watchdog |
 | Tailscale | `a0d7b954_tailscale` | built in | `userspace_networking: true`, `accept_dns: false`, `accept_routes: false`, no routes, no exit node; boot auto |
+| Cloudflared | `9074a9fa_cloudflared` | `https://github.com/brenner-tobias/ha-addons` | `external_hostname: zmc.krupa.net.pl`, `tunnel_name: home`, `additional_hosts: [{hostname: ssh-home.krupa.net.pl, service: ssh://core-ssh:22}]`; boot auto, watchdog. Only at the house, see [the swap](swap-home-to-haos.md#cloudflare-tunnel) |
 
 9. Install and start Mosquitto, SSH and igor; set the options above.
 
@@ -109,7 +110,7 @@ The `ha` CLI here has no `options` command; options go to the Supervisor API thr
     ssh -p 22222 root@<pi> 'sh -s' < hack/haos/spare-firewall.sh && ssh -p 22222 root@<pi> 'sh -s' < hack/haos/spare-probe.sh
     ```
 
-15. Upload and restore Core only (58 s on the Pi).
+15. Upload and restore Core only (58 s on the Pi). Right after a boot the restore is refused until `ha info` shows `state: running` (about 1 min).
 
     ```sh
     ssh -p 22222 root@<pi> 'cat > /mnt/data/supervisor/backup/restore.tar' < home-backup-neutralised.tar && ssh -p 22222 root@<pi> 'ha backups reload && ha backups restore <slug> --homeassistant'
