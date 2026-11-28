@@ -32,7 +32,7 @@ Scripts are in [hack/haos/](../../hack/haos/). `<pi>` is the spare's address.
    diskutil unmountDisk diskN && xz -dc haos_rpi4-64-18.5.img.xz | sudo dd of=/dev/rdiskN bs=4m
    ```
 
-4. Mount the boot partition (an EFI-type FAT, so it needs sudo) and apply the boot edits: I2C, the PoE fan curve carried over from Raspbian (`home` is powered by its own supply, not PoE), heartbeat LED, `i2c-dev`, your key for the host shell on :22222.
+4. Mount the boot partition (an EFI-type FAT, so it needs sudo) and apply the boot edits: I2C, heartbeat LED, `i2c-dev`, your key for the host shell on :22222.
 
    ```sh
    sudo diskutil mount diskNs1 && hack/haos/prep-boot.sh && sudo diskutil eject diskN
