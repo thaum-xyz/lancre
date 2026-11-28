@@ -6,7 +6,7 @@ Hosts at lancre and what ankhmorpork reaches on them. Addresses and ports as see
 
 | Host | Hardware | Runs | LAN | Tailscale | Reached by |
 |---|---|---|---|---|---|
-| `home` | Pi 4, 4 GB, on the UniPi 1.1, own power supply | Home Assistant OS 18.5 on a microSD: Core 2025.9.4 and the apps igor, Mosquitto, Terminal & SSH, Tailscale, Cloudflared | 192.168.20.4 (DHCP reservation) | 100.64.173.70, node `home` | host shell `ssh -p 22222 root@home`; SSH app `ssh root@home` or `ssh root@ssh-home.krupa.net.pl` |
+| `home` | Pi 4, 4 GB, on the UniPi 1.1, own power supply | Home Assistant OS on a microSD: Core and the apps igor, Mosquitto, Terminal & SSH, Tailscale, Cloudflared, AirCast ([what is managed where](home-assistant.md)) | 192.168.20.4 (DHCP reservation) | 100.64.173.70, node `home` | host shell `ssh -p 22222 root@home`; SSH app `ssh root@home` or `ssh root@ssh-home.krupa.net.pl` |
 | `hmi` | Pi 3B+ with touchscreen | Chromium kiosk showing Home Assistant, cloudflared | 192.168.20.3 | 100.110.160.44 | Tailscale |
 
 Home Assistant is public at `https://zmc.krupa.net.pl/` through the Cloudflare tunnel `home`, run by the Cloudflared app since 2026-11-28 (the same tunnel the old host ran; `ssh-home.krupa.net.pl` goes to the SSH app); ankhmorpork's blackbox exporter probes it (`cluster="lancre"`).
@@ -31,3 +31,4 @@ Mosquitto is the HAOS app (port 1883), with logins; Home Assistant and igor get 
 |---|---|---|---|
 | Recorder database | `postgres-lb.lancre.ankhmorpork.thaum.xyz:5432`, database `homeassistant` | Home Assistant recorder, 30 days | CNPG cluster `postgres` in ankhmorpork namespace `lancre`; [how it was moved](../how-to/move-recorder-to-postgres.md) |
 | Backup share | UNAS 192.168.40.10, NFS share `hasszmc`, directory `backups/` (export allows 192.168.20.4 only) | Home Assistant's automatic backup, daily | Supervisor mount `unas_hasszmc` (NFSv3); backups go to the card (3 kept) and the share (30 kept), encrypted, all apps included, no database |
+| Health check | healthchecks.io | Home Assistant automation `healthchecks_ping`, every 15 min | outbound HTTPS from `home`; details in [Home Assistant](home-assistant.md#health-check) |
