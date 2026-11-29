@@ -1,6 +1,6 @@
 # Rebuild `hmi`
 
-**First done 2026-11-29** on site ([#38](https://github.com/thaum-xyz/lancre/issues/38)). `hack/hmi/user-data` carries every fix from that day but has not booted from a clean card since; what went wrong is under [Corrections](#corrections-from-2026-11-29).
+**First done 2026-11-29** on site ([#38](https://github.com/thaum-xyz/lancre/issues/38)). `hack/hmi/` carries every fix from that day, but neither `user-data` nor `hmi-apply` has run on the panel or booted from a clean card; what went wrong is under [Corrections](#corrections-from-2026-11-29).
 Builds a microSD card for the wall panel `hmi` (Pi 3B+, PoE HAT, 7" touchscreen) and swaps it in: Raspberry Pi OS Lite, Chromium in a cage kiosk, and LNXlink, which makes the panel a device in Home Assistant. **H** = someone at the panel; **R** = remote from a Mac with the `lancre` repo. About 20 min of first boot. Undo: put the old card back; nothing outside `hmi` depends on the new one.
 
 | Needs | Value |
@@ -11,7 +11,7 @@ Builds a microSD card for the wall panel `hmi` (Pi 3B+, PoE HAT, 7" touchscreen)
 | Panel user | Home Assistant user `panel`, not an administrator, local network only. It is also the MQTT login: the Mosquitto app accepts Home Assistant users (tested 2026-11-29). `trusted_users` pins 192.168.20.3 to its ID ([where](../reference/home-assistant.md#where-things-are-managed)); needs a Core restart. `trusted_networks` must be the first entry in `auth_providers`, or a fresh browser gets the password form |
 | SSH keys | loaded in your agent (`ssh-add -L`); `prepare-card.sh` puts them on the card for user `pi` |
 | Tailscale | a one-off auth key from the admin console |
-| Files | [hack/hmi/](../../hack/hmi/): `user-data` (everything installed on the panel), `network-config` (wired DHCP, required at first boot), `prepare-card.sh` |
+| Files | [hack/hmi/](../../hack/hmi/): `user-data` (first boot: users, secrets, Tailscale, clone of this repo), `hmi-apply` with `rootfs/`, `config.txt` and `lnxlink.yaml.tpl` (everything else, [kept current](#change-the-panel)), `network-config` (wired DHCP, required at first boot), `prepare-card.sh` |
 
 ## What ends up on the panel
 
@@ -24,11 +24,57 @@ Builds a microSD card for the wall panel `hmi` (Pi 3B+, PoE HAT, 7" touchscreen)
 | earlyoom | package default | kill the largest process before the Pi runs out of memory | none |
 | node exporter | package default | serve :9100, with `hmi_panel_state` from the probe | none |
 | Tailscale | root | SSH path for `pi` | none |
+| `hmi-apply.timer`, every 15 min | root | fetch `master` of this repo into `/opt/lancre` and run `hack/hmi/hmi-apply`: packages, files from `rootfs/`, LNXlink version and config, `config.txt` | `/etc/hmi-secrets.env` (MQTT login, root only) |
 | unattended-upgrades | root | Debian and Raspberry Pi updates, reboot at 02:00 when needed | `/etc/apt/apt.conf.d/52unattended-upgrades-hmi` |
 
 The dashboard needs only `kiosk.service` and `home:8123`; with LNXlink, Mosquitto or Tailscale down it keeps showing.
 
-First boot also edits `config.txt`: the PoE fan is driven by Linux (`dtoverlay=rpi-poe,i2c`) and the display overlay is loaded explicitly (`dtoverlay=vc4-kms-dsi-7inch`, `display_auto_detect=0`). With the stock settings the firmware drives the fan over the I2C bus the display uses, and the display came up without backlight and touch, or not at all.
+`hmi-apply` also edits `config.txt`: the PoE fan is driven by Linux (`dtoverlay=rpi-poe,i2c`) and the display overlay is loaded explicitly (`dtoverlay=vc4-kms-dsi-7inch`, `display_auto_detect=0`). With the stock settings the firmware drives the fan over the I2C bus the display uses, and the display came up without backlight and touch, or not at all.
+
+## Change the panel
+
+A merge to `master` under `hack/hmi/` reaches the panel within 15 min; whoever can merge is root on it. `hmi-apply` restarts only the units whose files changed, and a kiosk someone switched off stays off. The users in `user-data` are not covered: change those by hand, or rebuild.
+
+| Change | Takes effect |
+|---|---|
+| `hmi-probe`, `hmi-fan`, `hmi-screen`, polkit, sudoers, apt | next run, nothing restarts |
+| `kiosk.service`, `/etc/default/kiosk` | next run; the page reloads |
+| `lnxlink.service`, `lnxlink.yaml.tpl`, `LNXLINK` version | next run; LNXlink restarts |
+| `config.txt` | the 02:00 reboot of unattended-upgrades, or `sudo reboot` |
+| a new unit | add it to the `systemctl enable` line in `hmi-apply` |
+
+1. Apply now, and read what it did.
+
+   ```sh
+   ssh pi@hmi 'sudo systemctl start hmi-apply; journalctl -u hmi-apply -n 20 --no-pager'
+   ```
+
+2. Try a branch before merging; the timer would put `master` back.
+
+   ```sh
+   ssh pi@hmi 'sudo systemctl stop hmi-apply.timer && sudo git -C /opt/lancre fetch --depth 1 origin BRANCH && sudo git -C /opt/lancre checkout -f --detach FETCH_HEAD && sudo /opt/lancre/hack/hmi/hmi-apply'
+   ```
+
+3. Back to `master`.
+
+   ```sh
+   ssh pi@hmi 'sudo systemctl start hmi-apply.timer hmi-apply'
+   ```
+
+### Move a panel built before `hmi-apply`
+
+1. Put the MQTT login back; first boot deleted it. Run on the panel, with the password from `panel.json`.
+
+   ```sh
+   sudo install -m 0600 /dev/stdin /etc/hmi-secrets.env <<< "MQTT_USER='panel'
+   MQTT_PASSWORD='…'"
+   ```
+
+2. Clone and apply. LNXlink restarts once; the page does not reload unless `kiosk.service` or `/etc/default/kiosk` differ.
+
+   ```sh
+   sudo apt-get install -y git rsync && sudo git clone --depth 1 https://github.com/thaum-xyz/lancre /opt/lancre && sudo /opt/lancre/hack/hmi/hmi-apply
+   ```
 
 ## Card
 
@@ -50,10 +96,10 @@ First boot also edits `config.txt`: the PoE fan is driven by Linux (`dtoverlay=r
 2. **R**: remove the old node `hmi` in the Tailscale admin console, so the new one takes the name.
 3. **H**: unplug the network cable (PoE: it is the power), swap the cards, old card into a labelled bag, plug the cable back in.
 4. **R**: in the Tailscale admin console, disable key expiry for the new node `hmi` once it appears.
-5. **R**: first boot waits for the clock, installs packages and reboots once; the panel shows the dashboard about 20 min later. The screen stays dark until that reboot: the display settings only apply from the second boot. Until Tailscale is up, SSH from the house LAN.
+5. **R**: first boot waits for the clock, clones this repo, runs `hmi-apply` (packages and everything in `rootfs/`) and reboots once; the panel shows the dashboard about 20 min later. The screen stays dark until that reboot: the display settings only apply from the second boot. Until Tailscale is up, SSH from the house LAN.
 
    ```sh
-   ssh pi@hmi 'cloud-init status --long; systemctl is-active kiosk lnxlink prometheus-node-exporter'
+   ssh pi@hmi 'cloud-init status --long; systemctl is-active kiosk lnxlink prometheus-node-exporter hmi-apply.timer'
    ```
 
 ## Checks

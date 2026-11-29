@@ -1,0 +1,10 @@
+[Unit]
+Description=Probe the panel page, restart the kiosk when it stops answering
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/default/kiosk
+RuntimeDirectory=hmi-probe
+RuntimeDirectoryPreserve=yes
+StateDirectory=hmi-probe
+ExecStart=/usr/local/bin/hmi-probe
