@@ -137,8 +137,10 @@ write_files:
       write(RUN + "/bad", str(bad))
       write(RUN + "/state", state + "\n")
       if os.path.isdir(PROM):
-          write(PROM + "/hmi_panel.prom",
-                '# TYPE hmi_panel_state gauge\nhmi_panel_state{state="%s"} 1\n' % state)
+          # Every state as 0 or 1, so a rule can select a state the panel is not in.
+          states = ("ok", "scrolls", "stopped", "nobrowser", "nopage", "hung", "disconnected")
+          write(PROM + "/hmi_panel.prom", "# TYPE hmi_panel_state gauge\n" + "".join(
+              'hmi_panel_state{state="%s"} %d\n' % (s, s == state) for s in states))
   - path: /etc/systemd/system/hmi-probe.service
     content: |
       [Unit]
