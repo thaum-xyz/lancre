@@ -1,0 +1,9 @@
+# First boot installs packages, so cloud-init must wait for eth0 (optional: false).
+# dhcp-identifier mac: the router's reservation for 192.168.20.3 is by MAC.
+network:
+  version: 2
+  ethernets:
+    eth0:
+      dhcp4: true
+      dhcp-identifier: mac
+      optional: false

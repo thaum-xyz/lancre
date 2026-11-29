@@ -10,6 +10,7 @@ What runs in Home Assistant at lancre and where each part is configured. Read fr
 | Apps: igor, Mosquitto, Terminal & SSH, Tailscale, Cloudflared, AirCast | the app store (Settings → Apps) | igor comes from this repo, see [install igor](../how-to/install-igor-haos-app.md) |
 | Custom cards and integrations | Core's built-in Marketplace | never copy files into `www/` or `custom_components/` by hand; a hand-copied card went 14 months without an update and broke on a frontend upgrade |
 | YAML: thermostats, templates, `rest`, `rest_command` | `configuration.yaml`, `automations.yaml` | reload where the integration allows it; a new top-level section needs a restart |
+| Login without a password on `hmi` | `homeassistant: auth_providers` in `configuration.yaml`: `trusted_networks` listed first, with 192.168.20.3, `allow_bypass_login` and `trusted_users` pinning it to the non-admin user `panel` | the panel's address must stay 192.168.20.3; listed second, a fresh browser on the panel gets the password form. Other addresses are only offered the password login |
 | HTTP settings (trusted proxies) | Settings → System → Network; stored by Core | no `http:` block in YAML |
 | Dashboards | storage mode, edited in the UI | text in Polish |
 
@@ -71,7 +72,22 @@ Why each exists or was removed: [automation review of 2026-11-16](../research/20
 | Serwis | `/serwis-lancre` | admin only: UniPi terminals, automations, backups, updates |
 | Dom (stary) | `/dom-stary` | the pre-2026-11-16 overview, hidden, admin only |
 
-The Panel is laid out for exactly 800x480 on Chromium 92. Check every tab on the panel after changing it or after a Core upgrade; the 2026.11 frontend's taller header clipped the thermostat card until the Dom tab was rearranged.
+The Panel is laid out for exactly 800x480 (Chromium 156 on `hmi` since 2026-11-29, updated unattended). Check every tab on the panel after changing it or after a Core upgrade; the 2026.11 frontend's taller header clipped the thermostat card until the Dom tab was rearranged. ankhmorpork alerts (`HmiPanelDoesNotFit`) when the tab on screen needs scrolling.
+
+## Wall panel
+
+`hmi` is a device in Home Assistant, published over MQTT by LNXlink on the panel ([what runs there](../how-to/rebuild-hmi.md#what-ends-up-on-the-panel)).
+
+| Entity | Kind | Does |
+|---|---|---|
+| Brightness | number, 0-100 | backlight level |
+| Bash Screen | switch | backlight off / on |
+| Bash Page | sensor | the page probe's last verdict: `ok`, `scrolls`, `disconnected`, `nopage`, `hung`, `nobrowser`, `stopped` |
+| Bash Reload panel | button | restarts the browser |
+| Systemd kiosk | switch | stops / starts the browser; the probe leaves a stopped browser alone |
+| Bash Fan | select | PoE fan curve: `quiet` (off below 55 °C), `normal` (from 30 °C), `cool` (full speed by 55 °C) |
+| Bash CPU temperature | sensor | °C; the CPU slows down at 60 °C |
+| Restart, Shutdown | buttons | reboot or power off the Pi |
 
 ## Backups
 
