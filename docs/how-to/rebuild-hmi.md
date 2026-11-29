@@ -79,7 +79,6 @@ Checks 1-3 failing and not fixable in 30 min: old card back in. Things to try fi
 | Where | Change |
 |---|---|
 | [Network](../reference/network.md) | `hmi` row: the new Tailscale address |
-| Panel › Dom, in the UI | replace the `horizontal-stack` of `conditional` cards in the bottom row with plain card `visibility` |
 | ankhmorpork `k8s/apps/lancre/` | remove target `192.168.20.3:8099` from `scrapeconfig-cloudflared.yaml`; add `prometheusrule-hmi.yaml` with alerts on `hmi_panel_state` |
 | Cloudflare Zero Trust | delete the tunnel behind `ssh-hmi.krupa.net.pl`, its DNS record and Access application |
 | Old card | keep for a week, then wipe; it holds the tunnel credentials and an old restic key |
