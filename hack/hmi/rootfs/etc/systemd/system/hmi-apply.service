@@ -1,0 +1,11 @@
+[Unit]
+Description=Fetch lancre and make the panel match hack/hmi
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Whatever is on master runs here as root.
+ExecStartPre=/usr/bin/git -C /opt/lancre fetch --quiet --depth 1 origin master
+ExecStartPre=/usr/bin/git -C /opt/lancre checkout --quiet --force --detach FETCH_HEAD
+ExecStart=/opt/lancre/hack/hmi/hmi-apply

@@ -1,0 +1,10 @@
+# lancre hmi
+[all]
+dtoverlay=disable-wifi
+dtoverlay=rpi-poe,i2c
+dtparam=poe_fan_temp0=30000,poe_fan_temp0_hyst=1000
+dtparam=poe_fan_temp1=50000,poe_fan_temp1_hyst=5000
+dtparam=poe_fan_temp2=75000,poe_fan_temp2_hyst=5000
+dtparam=poe_fan_temp3=80000,poe_fan_temp3_hyst=5000
+dtoverlay=vc4-kms-dsi-7inch
+dtparam=pwr_led_trigger=heartbeat

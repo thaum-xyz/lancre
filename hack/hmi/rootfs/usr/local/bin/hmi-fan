@@ -1,0 +1,14 @@
+#!/bin/sh
+# PoE HAT fan curve: the four trip points of thermal_zone0, in millidegrees, lowest step first.
+# quiet|normal|cool set and remember a curve, restore re-applies it after boot, state prints it.
+Z=/sys/class/thermal/thermal_zone0; M=/var/lib/hmi-fan/mode
+case "${1:-}" in
+  quiet) T="55000 58000 70000 80000" ;;
+  normal) T="30000 50000 75000 80000" ;;
+  cool) T="40000 45000 50000 55000" ;;
+  restore) [ -f $M ] && exec "$0" "$(cat $M)"; exit 0 ;;
+  state) case "$(cat $Z/trip_point_3_temp)" in 55000) echo quiet ;; 40000) echo cool ;; *) echo normal ;; esac; exit 0 ;;
+  *) echo "usage: $0 quiet|normal|cool|restore|state" >&2; exit 2 ;;
+esac
+i=3; for t in $T; do echo $t > $Z/trip_point_${i}_temp; i=$((i - 1)); done
+mkdir -p /var/lib/hmi-fan && echo "$1" > $M
