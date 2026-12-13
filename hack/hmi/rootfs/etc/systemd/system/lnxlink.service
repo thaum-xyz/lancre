@@ -1,0 +1,14 @@
+[Unit]
+Description=LNXlink (Home Assistant device over MQTT)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=lnxlink
+SupplementaryGroups=video
+ExecStart=/usr/local/bin/lnxlink -i -c /var/lib/lnxlink/lnxlink.yaml
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

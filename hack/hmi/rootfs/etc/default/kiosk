@@ -1,0 +1,7 @@
+KIOSK_URL=http://192.168.20.4:8123/panel-hmi/dom
+# --no-memcheck: the Pi wrapper's low-memory dialog would block a kiosk.
+# --disable-hang-monitor: no "Page unresponsive, wait or exit" dialog; hmi-probe handles a hung page.
+# --remote-debugging-port: localhost only, used by hmi-probe; it needs an explicit --user-data-dir.
+KIOSK_FLAGS=--kiosk --ozone-platform=wayland --no-memcheck --disable-hang-monitor --remote-debugging-port=9222 --user-data-dir=/home/kiosk/chromium --no-first-run --no-default-browser-check --noerrdialogs --disable-infobars --disable-session-crashed-bubble --disable-features=Translate --check-for-update-interval=604800
+# Touch only: every cursor is a transparent 1x1 image.
+XCURSOR_PATH=/usr/local/share/icons

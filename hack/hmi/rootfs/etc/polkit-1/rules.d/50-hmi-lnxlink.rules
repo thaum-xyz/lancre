@@ -1,0 +1,8 @@
+// lnxlink may reboot/power off and manage kiosk.service, nothing else.
+polkit.addRule(function(action, subject) {
+  if (subject.user != "lnxlink") return;
+  if (action.id == "org.freedesktop.systemd1.manage-units" &&
+      action.lookup("unit") == "kiosk.service") return polkit.Result.YES;
+  if (/^org\.freedesktop\.login1\.(reboot|power-off)(-multiple-sessions|-ignore-inhibit)?$/.test(action.id))
+    return polkit.Result.YES;
+});

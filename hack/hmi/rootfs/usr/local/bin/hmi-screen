@@ -1,0 +1,9 @@
+#!/bin/sh
+# Backlight power for the LNXlink "Screen" switch; state must print on/off.
+f=$(ls /sys/class/backlight/*/bl_power | head -n 1)
+case "$1" in
+  on) echo 0 > "$f" ;;
+  off) echo 4 > "$f" ;;
+  state) [ "$(cat "$f")" = 0 ] && echo on || echo off ;;
+  *) echo "usage: $0 on|off|state" >&2; exit 2 ;;
+esac

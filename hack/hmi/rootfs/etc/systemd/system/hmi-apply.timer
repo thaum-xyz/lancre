@@ -1,0 +1,6 @@
+[Timer]
+OnCalendar=*:0/15
+RandomizedDelaySec=2min
+
+[Install]
+WantedBy=timers.target

@@ -15,7 +15,7 @@ KEYS=$(ssh-add -L 2>/dev/null | grep -E '^(ssh|ecdsa|sk)-' || cat "${SSH_PUBKEY:
 KEYS="$KEYS" awk '/@SSH_KEYS@/ { n = split(ENVIRON["KEYS"], k, "\n"); for (i = 1; i <= n; i++) print "      - " k[i]; next } { print }' "$D/user-data" > "$B/user-data"
 cp "$D/network-config" "$B/network-config"
 [ -s "$B/meta-data" ] || printf 'instance-id: hmi-%s\n' "$(date +%F)" > "$B/meta-data"
-# Deleted by cloud-init after first boot.
+# First boot keeps the MQTT login in /etc/hmi-secrets.env and deletes this file.
 printf "MQTT_USER='%s'\nMQTT_PASSWORD='%s'\nTS_AUTHKEY='%s'\n" "$MQTT_USER" "$MQTT_PASSWORD" "$TS_AUTHKEY" > "$B/hmi-secrets.env"
 # Spotlight's folder on the card is unreadable; that must not abort the script.
 { dot_clean -m "$B"; find "$B" -name '._*' -delete; } 2>/dev/null || true

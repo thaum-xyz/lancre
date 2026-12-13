@@ -1,0 +1,85 @@
+#!/bin/bash
+# Makes the panel match this directory (docs/how-to/rebuild-hmi.md); hmi-apply.service runs it
+# after each fetch. Every step changes something only when it differs, and restarts only what changed.
+set -euo pipefail
+umask 022
+D=$(cd "$(dirname "$0")" && pwd)
+PKGS="cage chromium curl earlyoom git pipx polkitd prometheus-node-exporter python3-websocket rsync unattended-upgrades"
+LNXLINK=2026.10.0
+SECRETS=/etc/hmi-secrets.env
+[ "$(id -u)" = 0 ] || { echo "ABORT: run as root"; exit 1; }
+[ -f "$SECRETS" ] || { echo "ABORT: $SECRETS missing (MQTT_USER, MQTT_PASSWORD)"; exit 1; }
+exec 9> /run/hmi-apply.lock; flock 9
+
+missing=
+for p in $PKGS; do
+  dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'ok installed' || missing="$missing $p"
+done
+if [ -n "$missing" ]; then
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update
+  # shellcheck disable=SC2086
+  apt-get install -y $missing
+fi
+
+restart=
+have=$(/opt/pipx/venvs/lnxlink/bin/python -c 'from importlib.metadata import version; print(version("lnxlink"))' 2>/dev/null || true)
+if [ "$have" != "$LNXLINK" ]; then
+  PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install --force "lnxlink==$LNXLINK"
+  restart="$restart lnxlink.service"
+fi
+
+# -c: a checkout changes mtimes, not content. No -p: directories such as /etc/polkit-1/rules.d keep their mode.
+changed=$(rsync -rlcE --itemize-changes --exclude=/etc/sudoers.d "$D/rootfs/" / | awk '$1 ~ /^>f/ { print "/" $2 }')
+has() { printf '%s\n' "$changed" | grep -q "$1"; }
+for n in default pointer hand1 hand2 text xterm grab grabbing crosshair wait watch progress move all-scroll arrow top_left_arrow; do
+  ln -sf left_ptr /usr/local/share/icons/default/cursors/$n
+done
+# sudo wants 0440, and a broken file here would lock sudo.
+S=etc/sudoers.d/hmi-fan
+if ! cmp -s "$D/rootfs/$S" "/$S"; then
+  visudo -cqf "$D/rootfs/$S"
+  install -m 0440 "$D/rootfs/$S" "/$S"
+fi
+
+# The rendered file is compared with the last render, not with LNXlink's copy.
+# shellcheck disable=SC1090
+. "$SECRETS"
+install -d -m 0700 /var/lib/hmi-apply
+install -d -o lnxlink -g lnxlink -m 0750 /var/lib/lnxlink
+R=/var/lib/hmi-apply/lnxlink.yaml
+(umask 077; sed "s|@MQTT_USER@|${MQTT_USER:-}|; s|@MQTT_PASSWORD@|${MQTT_PASSWORD:-}|" "$D/lnxlink.yaml.tpl" > "$R.new")
+if cmp -s "$R.new" "$R"; then
+  rm "$R.new"
+else
+  install -o lnxlink -g lnxlink -m 0600 "$R.new" /var/lib/lnxlink/lnxlink.yaml
+  mv "$R.new" "$R"
+  restart="$restart lnxlink.service"
+fi
+
+# Everything from the "# lancre hmi" line to the end of config.txt is ours; it applies at the next boot.
+# /run/reboot-required: unattended-upgrades reboots at 02:00 when it exists.
+C=/boot/firmware/config.txt
+new=$(sed -e 's/^display_auto_detect=1$/display_auto_detect=0/' -e '/^# lancre hmi$/,$d' "$C"; cat "$D/config.txt")
+if [ "$new" != "$(cat "$C")" ]; then
+  printf '%s\n' "$new" > "$C.new" && mv "$C.new" "$C"
+  touch /run/reboot-required
+fi
+
+if has '^/etc/systemd/system/'; then systemctl daemon-reload; fi
+if has '^/etc/udev/rules.d/'; then
+  udevadm control --reload
+  udevadm trigger --action=add --subsystem-match=backlight
+fi
+systemctl set-default -q graphical.target
+systemctl enable -q kiosk.service lnxlink.service prometheus-node-exporter.service hmi-fan.service
+systemctl enable -q --now hmi-probe.timer hmi-apply.timer
+if has '^/etc/systemd/system/kiosk\.service$\|^/etc/default/kiosk$\|^/usr/local/share/icons/'; then restart="$restart kiosk.service"; fi
+if has '^/etc/systemd/system/lnxlink\.service$'; then restart="$restart lnxlink.service"; fi
+for t in hmi-probe hmi-apply; do
+  if has "^/etc/systemd/system/$t\.timer$"; then restart="$restart $t.timer"; fi
+done
+# try-restart: a kiosk someone switched off stays off.
+# shellcheck disable=SC2086
+[ -z "$restart" ] || systemctl try-restart $restart
+echo "changed: ${changed:-nothing}${restart:+; restarted:$restart}"

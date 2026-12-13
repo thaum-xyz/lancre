@@ -1,0 +1,9 @@
+[Unit]
+Description=Re-apply the fan curve chosen from Home Assistant
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/hmi-fan restore
+
+[Install]
+WantedBy=multi-user.target
