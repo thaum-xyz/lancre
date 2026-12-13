@@ -1,6 +1,6 @@
 # Rebuild `hmi`
 
-**First done 2026-11-29** on site ([#38](https://github.com/thaum-xyz/lancre/issues/38)). `hack/hmi/` carries every fix from that day, but neither `user-data` nor `hmi-apply` has run on the panel or booted from a clean card; what went wrong is under [Corrections](#corrections-from-2026-11-29).
+**First done 2026-11-29** on site ([#38](https://github.com/thaum-xyz/lancre/issues/38)). `hack/hmi/` carries every fix from that day. `hmi-apply` keeps the panel current since 2026-12-13; `user-data`, cut down to first boot that day, has not booted from a clean card. What went wrong on site is under [Corrections](#corrections-from-2026-11-29).
 Builds a microSD card for the wall panel `hmi` (Pi 3B+, PoE HAT, 7" touchscreen) and swaps it in: Raspberry Pi OS Lite, Chromium in a cage kiosk, and LNXlink, which makes the panel a device in Home Assistant. **H** = someone at the panel; **R** = remote from a Mac with the `lancre` repo. About 20 min of first boot. Undo: put the old card back; nothing outside `hmi` depends on the new one.
 
 | Needs | Value |
@@ -59,21 +59,6 @@ A merge to `master` under `hack/hmi/` reaches the panel within 15 min; whoever c
 
    ```sh
    ssh pi@hmi 'sudo systemctl start hmi-apply.timer hmi-apply'
-   ```
-
-### Move a panel built before `hmi-apply`
-
-1. Put the MQTT login back; first boot deleted it. Run on the panel, with the password from `panel.json`.
-
-   ```sh
-   sudo install -m 0600 /dev/stdin /etc/hmi-secrets.env <<< "MQTT_USER='panel'
-   MQTT_PASSWORD='…'"
-   ```
-
-2. Clone and apply. LNXlink restarts once; the page does not reload unless `kiosk.service` or `/etc/default/kiosk` differ.
-
-   ```sh
-   sudo apt-get install -y git rsync && sudo git clone --depth 1 https://github.com/thaum-xyz/lancre /opt/lancre && sudo /opt/lancre/hack/hmi/hmi-apply
    ```
 
 ## Card
