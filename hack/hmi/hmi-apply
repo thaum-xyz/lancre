@@ -22,11 +22,14 @@ if [ -n "$missing" ]; then
   apt-get install -y $missing
 fi
 
+# Changes outside rootfs/, for the last line.
+extra=
 restart=
 have=$(/opt/pipx/venvs/lnxlink/bin/python -c 'from importlib.metadata import version; print(version("lnxlink"))' 2>/dev/null || true)
 if [ "$have" != "$LNXLINK" ]; then
   PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install --force "lnxlink==$LNXLINK"
   restart="$restart lnxlink.service"
+  extra="$extra lnxlink==$LNXLINK"
 fi
 
 # -c: a checkout changes mtimes, not content. No -p: directories such as /etc/polkit-1/rules.d keep their mode.
@@ -40,6 +43,7 @@ S=etc/sudoers.d/hmi-fan
 if ! cmp -s "$D/rootfs/$S" "/$S"; then
   visudo -cqf "$D/rootfs/$S"
   install -m 0440 "$D/rootfs/$S" "/$S"
+  extra="$extra /$S"
 fi
 
 # The rendered file is compared with the last render, not with LNXlink's copy.
@@ -55,6 +59,7 @@ else
   install -o lnxlink -g lnxlink -m 0600 "$R.new" /var/lib/lnxlink/lnxlink.yaml
   mv "$R.new" "$R"
   restart="$restart lnxlink.service"
+  extra="$extra /var/lib/lnxlink/lnxlink.yaml"
 fi
 
 # Everything from the "# lancre hmi" line to the end of config.txt is ours; it applies at the next boot.
@@ -64,6 +69,7 @@ new=$(sed -e 's/^display_auto_detect=1$/display_auto_detect=0/' -e '/^# lancre h
 if [ "$new" != "$(cat "$C")" ]; then
   printf '%s\n' "$new" > "$C.new" && mv "$C.new" "$C"
   touch /run/reboot-required
+  extra="$extra $C(reboot)"
 fi
 
 if has '^/etc/systemd/system/'; then systemctl daemon-reload; fi
@@ -82,4 +88,5 @@ done
 # try-restart: a kiosk someone switched off stays off.
 # shellcheck disable=SC2086
 [ -z "$restart" ] || systemctl try-restart $restart
-echo "changed: ${changed:-nothing}${restart:+; restarted:$restart}"
+summary=$(printf '%s' "$changed" | sed 's/^/ /' | tr -d '\n')$extra
+echo "changed:${summary:- nothing}${restart:+; restarted:$restart}"
